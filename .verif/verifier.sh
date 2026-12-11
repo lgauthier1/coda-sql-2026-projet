@@ -10,8 +10,13 @@
 # the PG* variables (PGHOST, PGPORT, PGUSER...).
 # =====================================================================
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd "${1:-$HERE/..}" && pwd)"
+# Windows (Git Bash, MSYS2): do not rewrite /verif, /depots... into Windows
+# paths in docker arguments (it mangles "-v a:/b:ro" and creates ".verif;C").
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+# Absolute host path; on Windows "C:/Users/..." (pwd -W), which docker understands.
+hostdir() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
+HERE="$(hostdir "$(dirname "${BASH_SOURCE[0]}")")"
+REPO="$(hostdir "${1:-$HERE/..}")"
 CSV="${2:-}"
 IMAGE="${VERIF_IMAGE:-postgres:18}"
 # Mounted under its own name: the report title and the CSV line use it.
