@@ -14,6 +14,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "${1:-$HERE/..}" && pwd)"
 CSV="${2:-}"
 IMAGE="${VERIF_IMAGE:-postgres:18}"
+# Mounted under its own name: the report title and the CSV line use it.
+NAME="$(basename "$REPO")"
 
 if [ "${VERIF_SANS_DOCKER:-0}" = "1" ]; then
     exec bash "$HERE/verif.sh" "$REPO" "$CSV"
@@ -23,7 +25,7 @@ command -v docker >/dev/null || { echo "Docker est nécessaire (ou VERIF_SANS_DO
 
 cid=$(docker run -d --rm \
         -e POSTGRES_HOST_AUTH_METHOD=trust \
-        -v "$REPO":/repo:ro \
+        -v "$REPO":"/depots/$NAME":ro \
         -v "$HERE":/verif:ro \
         "$IMAGE")
 trap 'docker stop "$cid" >/dev/null 2>&1 || true' EXIT
@@ -38,7 +40,7 @@ done
 
 tmpcsv=""
 [ -n "$CSV" ] && tmpcsv="/tmp/resultat.csv"
-docker exec -e PGUSER=postgres -e PGHOST=127.0.0.1 "$cid" bash /verif/verif.sh /repo $tmpcsv
+docker exec -e PGUSER=postgres -e PGHOST=127.0.0.1 "$cid" bash /verif/verif.sh "/depots/$NAME" $tmpcsv
 if [ -n "$CSV" ]; then
     docker exec "$cid" cat /tmp/resultat.csv >> "$CSV"
 fi
